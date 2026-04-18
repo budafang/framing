@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>領導者的畫布：框架溝通模擬</title>
+    
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc;
+        }
+        .fade-in { animation: fadeIn 0.5s ease-in-out; }
+        .zoom-in { animation: zoomIn 0.3s ease-out; }
+        
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes zoomIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState } = React;
+        // Lucide icons are available globally via the script tag
+        // We need to create simplified icon components since we can't import them directly in this standalone environment
+        const Icon = ({ name, size = 24, className = "" }) => {
+            return <i data-lucide={name} width={size} height={size} className={className}></i>;
+        };
+
+        // --- 遊戲劇本設定 ---
+        const SCENARIOS = [
+            {
+                id: 1,
+                title: "危機中的框架 (The Crisis)",
+                context: "工廠發生火災，雖然無人傷亡，但生產線全毀。員工們驚恐不安，擔心失業。作為 CEO，你站在廢墟前發表演說。",
+                tool: "框架 (Framing)",
+                question: "你會如何定義這個事件？",
+                options: [
+                    {
+                        text: "「這場火燒毀了屋頂，但也燒掉了包袱。這不是結束，而是我們打造全新一代智慧工廠的起點。我們將在廢墟上重生！」",
+                        type: "願景重塑 (Rebirth Frame)",
+                        score: { vision: 10, trust: 8 },
+                        feedback: "完美！你將負面災難重新框架為「重生的機會」。這能立即將恐懼轉化為使命感。"
+                    },
+                    {
+                        text: "「根據評估，這是一場重大意外。保險理賠涵蓋 80% 損失，我們會盡快修復機器。請大家配合行政單位的調度。」",
+                        type: "行政務實 (Administrative Frame)",
+                        score: { vision: 3, trust: 5 },
+                        feedback: "太過冷靜與行政化。雖然資訊正確，但錯失了凝聚人心的黃金時刻，員工依然感到不安。"
+                    },
+                    {
+                        text: "「這是一場悲劇，主要是因為舊設備電線走火。這不是我們的錯，是前任管理層留下的爛攤子。」",
+                        type: "責怪推卸 (Blame Frame)",
+                        score: { vision: 0, trust: -5 },
+                        feedback: "糟糕的選擇。在危機時刻推卸責任或怪罪過去，只會讓領導者看起來軟弱且缺乏擔當。"
+                    },
+                    {
+                        text: "「我知道大家很害怕，我也很害怕。我們是一家人，這段期間公司會繼續支薪，我們絕不拋下任何一個人。」",
+                        type: "溫情承諾 (Family Frame)",
+                        score: { vision: 5, trust: 10 },
+                        feedback: "高信任度的選擇。你框架為「家庭與保護」，這能極大建立安全感，雖然缺乏對未來的具體願景，但穩定了軍心。"
+                    }
+                ]
+            },
+            {
+                id: 2,
+                title: "解釋複雜戰略 (Metaphors)",
+                context: "公司要進行數位轉型，流程將變得痛苦且混亂。你需要解釋為什麼我們要經歷這些陣痛。",
+                tool: "比喻 (Metaphors)",
+                question: "你會使用什麼比喻？",
+                options: [
+                    {
+                        text: "「這就像是『換飛機引擎』。我們必須在飛行途中，把舊的螺旋槳換成噴射引擎。過程會很晃，但換好之後，我們就能飛得更高。」",
+                        type: "機械比喻 (Mechanical Metaphor)",
+                        score: { vision: 9, trust: 7 },
+                        feedback: "生動且精準。這個比喻同時傳達了「風險（空中更換）」與「必要性（飛得更高）」，讓員工理解混亂是必然的。"
+                    },
+                    {
+                        text: "「我們正在經歷『蛻變』。就像毛毛蟲變成蝴蝶，必須先把自己溶解，過程很痛苦，但這是為了長出翅膀。」",
+                        type: "生物比喻 (Organic Metaphor)",
+                        score: { vision: 8, trust: 8 },
+                        feedback: "非常有力的比喻。強調了「成長的痛苦」是自然的過程，適合用來安撫員工的情緒。"
+                    },
+                    {
+                        text: "「我們將實施 ERP 系統升級，並進行矩陣式調整，以優化跨部門協作效率，初期會有適應期陣痛。」",
+                        type: "無比喻 (Literal/Jargon)",
+                        score: { vision: 2, trust: 4 },
+                        feedback: "枯燥乏味。沒有比喻，只有術語。員工聽完只會覺得「又來了，更多的工作」。"
+                    },
+                    {
+                        text: "「這是一場『沙漠行軍』。水和糧食都不夠，只有最強壯的人能活下來走到綠洲。」",
+                        type: "生存比喻 (Survival Metaphor)",
+                        score: { vision: 4, trust: 3 },
+                        feedback: "風險很高的比喻。你用恐懼來驅動，雖然創造了急迫感，但也暗示了「弱者會被淘汰」，可能導致內部惡性競爭。"
+                    }
+                ]
+            },
+            {
+                id: 3,
+                title: "面對低價競爭 (Contrast)",
+                context: "對手用極低價搶市佔。業務團隊士氣低落，要求降價。",
+                tool: "對比 (Contrast)",
+                question: "你會如何定義差異？",
+                options: [
+                    {
+                        text: "「他們賣的是『商品』，我們賣的是『體驗』；他們在玩價格的『有限賽局』，我們在玩價值的『無限賽局』。」",
+                        type: "價值對比 (Value Contrast)",
+                        score: { vision: 10, trust: 9 },
+                        feedback: "精彩！透過重新定義戰場（有限 vs 無限），你讓員工覺得自己從事的工作更崇高，而非陷入價格泥沼。"
+                    },
+                    {
+                        text: "「他們是過去式，我們是未來式。就像諾基亞當年看不起智慧手機一樣，不要被恐龍的垂死掙扎嚇到了。」",
+                        type: "時間對比 (Temporal Contrast)",
+                        score: { vision: 9, trust: 7 },
+                        feedback: "強烈的攻擊性框架。將對手定義為「過時的」，能有效提振士氣，但要注意不要過度輕敵。"
+                    },
+                    {
+                        text: "「我們不能降價，因為我們的原料成本比他們高 20%，而且我們的工廠有通過 ISO 認證。」",
+                        type: "防禦性解釋 (Defensive)",
+                        score: { vision: 3, trust: 5 },
+                        feedback: "這只是在解釋困難，不是領導。你讓員工覺得我們是「成本高昂的受害者」，而非「高品質的堅持者」。"
+                    },
+                    {
+                        text: "「如果你們只想賣便宜貨，那去對手那邊上班好了。這裡只留給懂價值的菁英。」",
+                        type: "排他性對比 (Exclusionary)",
+                        score: { vision: 5, trust: 2 },
+                        feedback: "傲慢的框架。雖然強調了菁英主義，但用羞辱的方式對待提出問題的員工，會破壞團隊信任。"
+                    }
+                ]
+            },
+            {
+                id: 4,
+                title: "財報虧損 (Spin)",
+                context: "本季財報赤字。股東憤怒，媒體看笑話。",
+                tool: "潤飾 (Spin)",
+                question: "你會如何詮釋這個數字？",
+                options: [
+                    {
+                        text: "「這不是虧損，這是『戰略性投資期』。我們犧牲了短期利潤，換取了未來五年的護城河。」",
+                        type: "投資潤飾 (Investment Spin)",
+                        score: { vision: 9, trust: 7 },
+                        feedback: "標準的正面潤飾。你改變了光線的角度，將「失去金錢」重新框架為「購買未來」。"
+                    },
+                    {
+                        text: "「這是一記警鐘！如果我們再不醒過來，公司明年就會倒閉。這個赤字是我們自找的。」",
+                        type: "危機潤飾 (Crisis Spin)",
+                        score: { vision: 6, trust: 8 },
+                        feedback: "利用「恐懼」來激發行動。這需要極大的勇氣，雖然會讓股東驚慌，但能瞬間喚醒沉睡的組織。"
+                    },
+                    {
+                        text: "「是的，我們虧損了。主要是因為大環境不佳，加上匯率波動，非戰之罪。」",
+                        type: "受害者潤飾 (Victim Spin)",
+                        score: { vision: 2, trust: 4 },
+                        feedback: "最差的選擇。將結果歸咎於外部因素（運氣、環境），暗示了你作為領導者無能為力。"
+                    },
+                    {
+                        text: "「數字確實不好看，但我們在客戶滿意度上成長了 20%。我們選擇了做對的事，而非賺快錢。」",
+                        type: "道德潤飾 (Moral Spin)",
+                        score: { vision: 8, trust: 9 },
+                        feedback: "將財務失敗轉化為道德勝利。這能有效保護員工的自尊心，維持內部動力。"
+            }
+                ]
+            },
+            {
+                id: 5,
+                title: "凝聚新人 (Stories)",
+                context: "新人訓練致詞，你需要傳遞「客戶至上」的文化。",
+                tool: "故事 (Stories)",
+                question: "你會說哪個故事？",
+                options: [
+                    {
+                        text: "「讓我說個故事。10 年前創辦人為了趕貨，在工廠睡了一個月，甚至錯過兒子生日...這就是我們的 DNA。」",
+                        type: "創始傳奇 (Founder Myth)",
+                        score: { vision: 9, trust: 8 },
+                        feedback: "經典的英雄故事。透過創辦人的犧牲，樹立了難以撼動的價值標準。"
+                    },
+                    {
+                        text: "「上週，客服部的 Amy 接到一通電話，她花了 4 小時幫一位老奶奶設定帳號，雖然那筆訂單只有 100 元。」",
+                        type: "基層英雄 (Peer Story)",
+                        score: { vision: 8, trust: 10 },
+                        feedback: "非常棒！相比遙遠的創辦人，身邊同事的故事更具親切感與模仿性，暗示「你也能成為英雄」。"
+                    },
+                    {
+                        text: "「我曾經犯過一個錯，因為忽視客戶意見導致產品失敗。那次教訓讓我賠了五百萬，也讓我學會謙卑。」",
+                        type: "脆弱故事 (Vulnerability)",
+                        score: { vision: 7, trust: 10 },
+                        feedback: "透過展示自己的失敗（脆弱性），你贏得了極高的信任，並強調了「從錯誤中學習」的文化。"
+                    },
+                    {
+                        text: "「本公司的核心價值是客戶至上。請大家翻開員工手冊第 3 頁，熟讀那 5 條行為準則。」",
+                        type: "無故事 (No Story)",
+                        score: { vision: 2, trust: 3 },
+                        feedback: "你浪費了這個機會。沒有人會記得手冊上的條文，但大家都會記得故事。"
+                    }
+                ]
+            },
+            {
+                id: 6,
+                title: "團隊口號 (Catchphrases)",
+                context: "專案最後衝刺，大家累壞了。你需要一句口號。",
+                tool: "術語/流行語 (Catchphrases)",
+                question: "你會選哪句？",
+                options: [
+                    {
+                        text: "「記得代號：『登月計畫 (Moonshot)』！我們不是在加班，我們是在創造歷史！」",
+                        type: "使命口號 (Mission Phrase)",
+                        score: { vision: 10, trust: 8 },
+                        feedback: "將瑣碎的工作框架為偉大的使命。Moonshot 這個詞本身就帶有「困難但值得」的意涵。"
+                    },
+                    {
+                        text: "「不計代價，拿下山頭 (Take the Hill)！這是戰爭，不是請客吃飯！」",
+                        type: "戰鬥口號 (War Cry)",
+                        score: { vision: 8, trust: 6 },
+                        feedback: "高強度的軍事用語。適合業務團隊或緊急狀態，能激發腎上腺素，但長期使用會導致倦怠。"
+                    },
+                    {
+                        text: "「再撐一下，根據甘特圖，我們只剩 3 個里程碑就能達標 KPI 了。」",
+                        type: "管理術語 (Management Speak)",
+                        score: { vision: 2, trust: 5 },
+                        feedback: "沒有感情的機器人語言。KPI 和甘特圖無法在疲憊時激發人心。"
+                    },
+                    {
+                        text: "「一個都不能少 (Leave No One Behind)。我們一起進來，就一起走出去。」",
+                        type: "社群口號 (Community Phrase)",
+                        score: { vision: 6, trust: 10 },
+                        feedback: "強調團結與互助。當團隊感到孤立無援時，這種口號能帶來強大的心理支持。"
+                    }
+                ]
+            },
+            {
+                id: 7,
+                title: "傳達風格 (Delivery)",
+                context: "宣布不受歡迎的福利縮減政策。",
+                tool: "非語言溝通 (Non-verbal)",
+                question: "你會用什麼風格？",
+                options: [
+                    {
+                        text: "（眼神堅定掃視全場，語速沉穩，手勢開放）「我看著各位的眼睛說：這是痛苦的決定。但我保證，這是為了走得更遠。」",
+                        type: "堅定自信 (Assertive)",
+                        score: { vision: 9, trust: 9 },
+                        feedback: "正確。在傳遞壞消息時，自信的肢體語言能展現「掌控力」，減少群眾的恐慌。"
+                    },
+                    {
+                        text: "（身體前傾，聲音放軟，甚至稍微眼眶泛紅）「我真的很抱歉...如果可以，我也不希望這樣做，我知道這對大家很傷。」",
+                        type: "溫暖同理 (Empathetic)",
+                        score: { vision: 6, trust: 10 },
+                        feedback: "高溫暖度的風格。雖然可能被視為不夠強勢，但在需要安撫情緒時，展現真誠的痛苦能贏得諒解。"
+                    },
+                    {
+                        text: "（看著講稿，避免眼神接觸，語速很快）「呃...因為預算考量，必須做出調整，希望大家體諒。」",
+                        type: "逃避退縮 (Avoidant)",
+                        score: { vision: 1, trust: 2 },
+                        feedback: "災難性的風格。閃躲的眼神傳遞了「心虛」與「隱瞞」，讓員工覺得你在說謊。"
+                    },
+                    {
+                        text: "（拍桌子，聲音宏亮）「這就是現實！不要抱怨，公司沒錢了，想留下來的人就共體時艱！」",
+                        type: "攻擊主導 (Aggressive)",
+                        score: { vision: 4, trust: 3 },
+                        feedback: "用憤怒來掩飾不安。這會製造恐懼，雖然短期內沒人敢說話，但信任感蕩然無存。"
+                    }
+                ]
+            },
+            {
+                id: 8,
+                title: "未來願景 (Vision)",
+                context: "年度大會閉幕，為明年定調。",
+                tool: "有遠見的內容 (Visionary Content)",
+                question: "你會如何結尾？",
+                options: [
+                    {
+                        text: "「閉上眼想像 5 年後...我們的產品將連結地球每個角落。我們不只是製造硬體，我們在連結人類的靈魂。」",
+                        type: "超越性願景 (Transcendental)",
+                        score: { vision: 10, trust: 9 },
+                        feedback: "最高級的願景。超越了產品本身，連結到了人類的普世價值（連結靈魂）。"
+                    },
+                    {
+                        text: "「我們的目標是成為產業第一，市佔率超過 50%，把競爭對手遠遠甩在後面。」",
+                        type: "競爭性願景 (Competitive)",
+                        score: { vision: 7, trust: 7 },
+                        feedback: "以「贏」為核心的願景。能激勵好勝心強的員工，但缺乏深層的意義感。"
+            },
+            {
+                        text: "「如果不創新，我們就是下一個柯達。明年的目標只有一個：活下去，不要被淘汰。」",
+                        type: "生存願景 (Survival)",
+                        score: { vision: 5, trust: 6 },
+                        feedback: "「燃燒平台」策略。利用生存恐懼來驅動變革，適合處於危機邊緣的企業，但不適合作為長期願景。"
+            },
+            {
+                        text: "「明年目標營收成長 15%，不良率降到 0.1%。只要落實 SOP，我們一定達標。散會。」",
+                        type: "作業性目標 (Operational)",
+                        score: { vision: 3, trust: 5 },
+                        feedback: "這是經理人的目標，不是領導者的願景。雖然務實，但無法讓人熱血沸騰。"
+                    }
+                ]
+            }
+        ];
+
+        const LeadershipGame = () => {
+            const [currentStep, setCurrentStep] = useState(0);
+            const [scores, setScores] = useState({ vision: 0, trust: 0 });
+            const [showFeedback, setShowFeedback] = useState(false);
+            const [lastChoice, setLastChoice] = useState(null);
+            const [gameEnded, setGameEnded] = useState(false);
+
+            // Initialize Lucide icons
+            React.useEffect(() => {
+                lucide.createIcons();
+            }, [currentStep, showFeedback, gameEnded]);
+
+            const handleChoice = (option) => {
+                setLastChoice(option);
+                setScores(prev => ({
+                    vision: prev.vision + option.score.vision,
+                    trust: prev.trust + option.score.trust
+                }));
+                setShowFeedback(true);
+            };
+
+            const nextStep = () => {
+                setShowFeedback(false);
+                if (currentStep < SCENARIOS.length - 1) {
+                    setCurrentStep(prev => prev + 1);
+                } else {
+                    setGameEnded(true);
+                }
+            };
+
+            const restartGame = () => {
+                setCurrentStep(0);
+                setScores({ vision: 0, trust: 0 });
+                setGameEnded(false);
+                setShowFeedback(false);
+            };
+
+            const getLeaderType = () => {
+                const total = scores.vision + scores.trust;
+                if (scores.vision > 65 && scores.trust > 65) return "傳奇的框架大師 (Legendary Framer)";
+                if (scores.vision > 65) return "有遠見的夢想家 (Visionary Dreamer)";
+                if (scores.trust > 65) return "高情商的黏著劑 (Empathetic Glue)";
+                if (scores.vision < 40 && scores.trust < 40) return "迷途的新手 (Lost Novice)";
+                return "務實的管理者 (Pragmatic Manager)";
+            };
+
+            if (gameEnded) {
+                return (
+                    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 font-sans">
+                        <div className="bg-slate-800 rounded-2xl shadow-2xl p-8 max-w-2xl w-full text-center border border-slate-700 fade-in">
+                            <div className="flex justify-center mb-6">
+                                <Icon name="award" size={80} className="text-yellow-400" />
+                            </div>
+                            <h2 className="text-3xl font-bold text-white mb-2">領導風格評估報告</h2>
+                            <h3 className="text-2xl text-blue-400 font-bold mb-6">{getLeaderType()}</h3>
+                            
+                            <div className="grid grid-cols-2 gap-4 mb-8">
+                                <div className="bg-slate-700 p-4 rounded-lg">
+                                    <div className="text-gray-400 text-sm mb-1">遠見與魅力 (Vision)</div>
+                                    <div className="text-3xl font-bold text-purple-400">{scores.vision}</div>
+                                </div>
+                                <div className="bg-slate-700 p-4 rounded-lg">
+                                    <div className="text-gray-400 text-sm mb-1">信任與風格 (Trust)</div>
+                                    <div className="text-3xl font-bold text-green-400">{scores.trust}</div>
+                                </div>
+                            </div>
+
+                            <p className="text-gray-300 mb-8 leading-relaxed text-left">
+                                <strong>總結：</strong> 你體驗了不同框架帶來的力量。有時候你需要成為說故事的人（Storyteller），有時候你需要成為嚴厲的教練（Coach）。請記住：沒有絕對正確的框架，只有「最適合當下情境」的框架。
+                            </p>
+
+                            <button 
+                                onClick={restartGame}
+                                className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-lg transition-all shadow-lg hover:shadow-blue-500/25"
+                            >
+                                重新修煉領導力
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            const scenario = SCENARIOS[currentStep];
+
+            return (
+                <div className="min-h-screen bg-slate-50 flex flex-col items-center py-8 px-4 font-sans">
+                    {/* Header Stats */}
+                    <div className="w-full max-w-3xl bg-white rounded-xl shadow-sm p-4 mb-6 flex justify-between items-center border-b-4 border-blue-500">
+                        <div className="flex items-center gap-2">
+                            <div className="bg-blue-100 p-2 rounded-lg">
+                                <Icon name="trending-up" className="text-blue-600" />
+                            </div>
+                            <div>
+                                <div className="text-xs text-gray-500 uppercase font-bold">Vision</div>
+                                <div className="text-lg font-bold text-slate-800">{scores.vision}</div>
+                            </div>
+                        </div>
+                        <div className="text-center">
+                            <span className="text-sm font-bold text-gray-400 tracking-widest">SCENARIO</span>
+                            <div className="text-2xl font-black text-slate-900">{currentStep + 1} <span className="text-gray-300 text-lg">/ {SCENARIOS.length}</span></div>
+                        </div>
+                        <div className="flex items-center gap-2 text-right">
+                            <div>
+                                <div className="text-xs text-gray-500 uppercase font-bold">Trust</div>
+                                <div className="text-lg font-bold text-slate-800">{scores.trust}</div>
+                            </div>
+                            <div className="bg-green-100 p-2 rounded-lg">
+                                <Icon name="users" className="text-green-600" />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Main Game Area */}
+                    <div className="w-full max-w-3xl relative">
+                        
+                        {/* Scenario Card */}
+                        <div className={`bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-500 ${showFeedback ? 'blur-sm scale-95 opacity-50' : 'scale-100 opacity-100'}`}>
+                            {/* Scenario Title Bar */}
+                            <div className="bg-slate-900 text-white p-6 relative overflow-hidden">
+                                <div className="absolute top-0 right-0 p-4 opacity-10">
+                                    <Icon name="book-open" size={120} />
+                                </div>
+                                <div className="flex items-center gap-2 mb-2 text-blue-300 font-bold text-sm uppercase tracking-wide">
+                                    <Icon name="zap" size={16} />
+                                    重點工具：{scenario.tool}
+                                </div>
+                                <h2 className="text-3xl font-bold mb-2">{scenario.title}</h2>
+                                <div className="w-20 h-1 bg-blue-500 rounded-full"></div>
+                            </div>
+
+                            {/* Scenario Context */}
+                            <div className="p-8">
+                                <p className="text-lg text-slate-700 leading-relaxed mb-8 border-l-4 border-gray-300 pl-4 italic">
+                                    {scenario.context}
+                                </p>
+                                
+                                <h3 className="text-xl font-bold text-slate-900 mb-6 flex items-center gap-2">
+                                    <Icon name="message-circle" className="text-blue-600" />
+                                    {scenario.question}
+                                </h3>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {scenario.options.map((option, idx) => (
+                                        <button
+                                            key={idx}
+                                            onClick={() => handleChoice(option)}
+                                            className="w-full text-left p-5 rounded-xl border-2 border-slate-100 hover:border-blue-500 hover:bg-blue-50 transition-all duration-200 group relative overflow-hidden flex flex-col h-full justify-between"
+                                        >
+                                            <div className="absolute top-0 left-0 w-1 h-full bg-slate-200 group-hover:bg-blue-500 transition-all"></div>
+                                            <div className="relative z-10 font-medium text-slate-700 text-base group-hover:text-slate-900 mb-2">
+                                                {option.text}
+                                            </div>
+                                            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider opacity-50 group-hover:opacity-100">
+                                                選項 {String.fromCharCode(65 + idx)}
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Feedback Overlay Modal */}
+                        {showFeedback && lastChoice && (
+                            <div className="absolute top-0 left-0 w-full h-full flex items-center justify-center z-50 zoom-in">
+                                <div className="bg-white rounded-xl shadow-2xl border-2 border-blue-100 p-8 max-w-xl mx-4 w-full">
+                                    <div className="flex items-center justify-between mb-4">
+                                        <span className={`px-3 py-1 rounded-full text-sm font-bold ${lastChoice.score.vision + lastChoice.score.trust > 10 ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
+                                            {lastChoice.type}
+                                        </span>
+                                        <div className="flex gap-2 text-sm">
+                                            <span className={`${lastChoice.score.vision > 5 ? 'text-green-600' : 'text-gray-400'} font-bold`}>Vision {lastChoice.score.vision}</span>
+                                            <span className={`${lastChoice.score.trust > 5 ? 'text-blue-600' : 'text-gray-400'} font-bold`}>Trust {lastChoice.score.trust}</span>
+                                        </div>
+                                    </div>
+                                    
+                                    <h3 className="text-2xl font-bold text-slate-800 mb-4">教練回饋</h3>
+                                    <p className="text-slate-600 text-lg leading-relaxed mb-8">
+                                        {lastChoice.feedback}
+                                    </p>
+                                    
+                                    <button 
+                                        onClick={nextStep}
+                                        className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-bold flex items-center justify-center gap-2 transition-all"
+                                    >
+                                        {currentStep < SCENARIOS.length - 1 ? '下一個情境' : '查看最終報告'} 
+                                        <Icon name="trending-up" size={18} className="ml-2" />
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<LeadershipGame />);
+    </script>
+</body>
+</html>
